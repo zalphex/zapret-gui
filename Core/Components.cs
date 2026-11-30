@@ -139,8 +139,9 @@ internal static class Components
             int port = Convert.ToInt32(ProxySettings.Read()["port"]);
             if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(ep => ep.Port == port))
                 throw new IOException("Порт " + port + " уже занят.");
-            using (Processes.Launch(Paths.TgExe, "--portable", Paths.Tg))
+            using (var p = Processes.Launch(Paths.TgExe, "--portable", Paths.Tg))
             {
+                BackgroundCheck.Remember(p, Component.TG);
             }
 
             var wait = Stopwatch.StartNew();
@@ -161,12 +162,14 @@ internal static class Components
         {
             ZapService.SetImage("\"" + Paths.ZapExe + "\" " + args);
             ZapService.Start();
+
         }
         else
             using (var process = Processes.Launch(Paths.ZapExe, args, Paths.Bin))
             {
                 if (process.WaitForExit(550))
                     throw new IOException("winws завершился при запуске, код " + process.ExitCode + ".");
+                BackgroundCheck.Remember(process);
             }
     }
 

@@ -15,7 +15,7 @@ internal sealed class ReleaseAsset
 
 internal sealed class UpdateFile
 {
-    internal string Path, Hash, Version;
+    internal string Path, Hash, Version, Notes;
 }
 
 internal static class Downloads
@@ -260,7 +260,7 @@ internal static class Downloads
         }
     }
 
-    internal static UpdateFile App()
+    internal static UpdateFile Available()
     {
         var info = Disk.Parse(Text(Published + "update.json", 128 * 1024));
         string v = Disk.Get(info, "version"), hash = Disk.Get(info, "sha256");
@@ -268,6 +268,12 @@ internal static class Downloads
             throw new InvalidDataException("Повреждён файл версии zapretgui.");
         if (new Version(v) <= new Version(Paths.Version))
             return null;
+        return new UpdateFile { Version = v, Hash = hash, Notes = Disk.Get(info, "changes", "Для этой версии описание изменений не указано.") };
+    }
+
+    internal static void DownloadUpdate(UpdateFile update)
+    {
+        string v = update.Version, hash = update.Hash;
         string path = Path.Combine(Paths.Desktop, "update-" + Guid.NewGuid().ToString("N") + ".exe");
         try
         {
@@ -275,12 +281,7 @@ internal static class Downloads
             var metadata = FileVersionInfo.GetVersionInfo(path);
             if (!Processes.Same(Disk.Hash(path), hash) || metadata.ProductName != "zapretgui" || metadata.FileVersion != v)
                 throw new IOException("Проверка установщика не пройдена.");
-            return new UpdateFile
-            {
-                Path = path,
-                Hash = hash,
-                Version = v
-            };
+            update.Path = path;
         }
         catch
         {

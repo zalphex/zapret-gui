@@ -14,8 +14,8 @@ using W = System.Windows;
 [assembly: AssemblyTitle("zapretgui")]
 [assembly: AssemblyProduct("zapretgui")]
 [assembly: AssemblyCompany("zalphex")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 internal static class Program
 {
     internal const string MutexId = @"Local\FlowPanel.Flowseal.Manager", OpenId = @"Local\zapretgui.OpenStartupTray";
@@ -177,6 +177,32 @@ internal sealed class TrayHost : F.ApplicationContext
                 {
                 }
         }, null, Timeout.Infinite, false);
+        DateTime nextCheck = DateTime.UtcNow.AddMinutes(15), nextUpdate = DateTime.UtcNow;
+        string notified = "";
+        housekeeping.Tick += async delegate
+        {
+            if (!startupFinished || ending) return;
+            var now = DateTime.UtcNow;
+            if (now >= nextCheck && !session.Busy)
+            {
+                nextCheck = now.AddMinutes(15);
+                await session.AutoCheck();
+            }
+            if (now < nextUpdate || ending) return;
+            nextUpdate = now.AddHours(6);
+            try
+            {
+                var update = await Task.Run(() => Downloads.Available());
+                if (!ending && update != null && update.Version != notified)
+                {
+                    notified = update.Version;
+                    tray.ShowBalloonTip(6000, "Доступна версия zapretgui " + notified,
+                        "Открой настройки приложения, чтобы посмотреть изменения и обновиться.", F.ToolTipIcon.Info);
+                }
+            }
+            catch (Exception ex) { session.Log("Проверка версии · " + ex.GetBaseException().Message); }
+            if (!ending) await NotifyComponentUpdates();
+        };
         housekeeping.Interval = 3500;
         housekeeping.Tick += delegate
         {
@@ -193,6 +219,42 @@ internal sealed class TrayHost : F.ApplicationContext
             if (hidden && openedDuringStartup && session.Latency.Count == 0 && !ending)
                 await session.Run("Проверка связи", t => session.MeasureAll());
         }));
+    }
+
+    private async Task NotifyComponentUpdates()
+    {
+        var messages = new System.Collections.Generic.List<string>();
+        var versions = new System.Collections.Generic.Dictionary<string, string>();
+        foreach (var c in Components.All)
+        {
+            if (ending) return;
+            try
+            {
+                if (!Components.Installed(c) || Disk.State(c + "Version") == "") continue;
+                var latest = await Task.Run(() => Downloads.Latest(c));
+                string installed = Disk.State(c + "Version");
+                string tag = latest.Version;
+                if (!Components.Installed(c) || installed == "" || tag == "" || Processes.Same(installed, tag)) continue;
+                Version localVersion, remoteVersion;
+                if (Version.TryParse(installed.TrimStart('v', 'V'), out localVersion) &&
+                    Version.TryParse(tag.TrimStart('v', 'V'), out remoteVersion) && remoteVersion <= localVersion) continue;
+                string key = c + "NotifiedVersion";
+                if (Processes.Same((string)Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\zapretgui", key, ""), tag)) continue;
+                messages.Add((c == Component.Zapret ? "Конфиги zapret" : "TG WS Proxy") + " " + tag);
+                versions.Add(key, tag);
+            }
+            catch (Exception ex) { session.Log(Components.Title(c) + " · " + ex.GetBaseException().Message); }
+        }
+        if (ending || messages.Count == 0) return;
+        try
+        {
+            string message = string.Join(", ", messages);
+            tray.ShowBalloonTip(7000, "Доступно обновление", message + ". Открой «Установка и тесты».", F.ToolTipIcon.Info);
+            session.Log("Доступно обновление: " + message);
+            foreach (var pair in versions)
+                Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\zapretgui", pair.Key, pair.Value);
+        }
+        catch (Exception ex) { session.Log("Уведомление · " + ex.GetBaseException().Message); }
     }
 
     private void Add(F.ToolStripMenuItem parent, string caption, Action run)
@@ -248,6 +310,19 @@ internal sealed class TrayHost : F.ApplicationContext
         await session.Run("Проверка связи", t => session.MeasureAll());
     }
 
+    private bool StopOwnedComponents()
+    {
+        var errors = new System.Collections.Generic.List<string>();
+        foreach (var c in Components.All)
+        {
+            try { BackgroundCheck.StopOwned(c); }
+            catch (Exception ex) { errors.Add(Components.Title(c) + " · " + ex.GetBaseException().Message); }
+        }
+        if (errors.Count == 0) return true;
+        F.MessageBox.Show(string.Join(Environment.NewLine, errors), "Не удалось завершить компоненты");
+        return false;
+    }
+
     internal void Quit()
     {
         if (session.Busy)
@@ -258,6 +333,7 @@ internal sealed class TrayHost : F.ApplicationContext
 
         if (shell != null && !shell.CanDiscard())
             return;
+        if (!StopOwnedComponents()) return;
         ending = true;
         if (shell != null)
             shell.CloseForExit();
@@ -272,6 +348,7 @@ internal sealed class TrayHost : F.ApplicationContext
             return;
         }
 
+        if (!StopOwnedComponents()) { File.Delete(update.Path); return; }
         NativeSetup.QueueUpdate(update.Path, update.Hash);
         ending = true;
         if (shell != null)

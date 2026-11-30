@@ -127,8 +127,23 @@ internal sealed class Session
         Parallel.For(0, Checks.Services.Length, Measure);
     }
 
+    internal bool AutoRunning;
+    private Task autoJob;
+    internal async Task AutoCheck()
+    {
+        if (Busy || AutoRunning || !Disk.Option("AutoConfig", false)) return;
+        AutoRunning = true;
+        try
+        {
+            autoJob = Run("Автопроверка zapret", t => BackgroundCheck.Run(t, Log), true);
+            await autoJob;
+        }
+        finally { AutoRunning = false; autoJob = null; Notify(); }
+    }
+
     internal async Task Test(Component c, bool apply)
     {
+        if (AutoRunning && autoJob != null) { Cancel(); await autoJob; }
         string winner = null;
         LastError = "";
         if (await Run("Проверка конфигов " + Components.Title(c), token =>

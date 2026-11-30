@@ -49,7 +49,8 @@ internal sealed partial class Shell
     private ComboBox listChoice, gameMode, ipMode, fake, fileType, conflict;
     private TextBox editor, tcp, udp;
     private TextBlock listHint, fileState, serviceState, proxyDetail;
-    private CheckBox auto, background, tray, checkZap;
+    private readonly System.Collections.Generic.List<Control> manualTests = new System.Collections.Generic.List<Control>();
+    private CheckBox auto, background, tray, checkZap, automatic;
     private bool filtersDirty;
     private bool listDirty;
     private T Find<T>(string id)
@@ -235,6 +236,16 @@ internal sealed partial class Shell
                     componentDetail[c].Text = installed ? string.Join(" · ", new[] { Disk.State(c + "Version"), Components.Selected(c) }.Where(s => s.Length > 0)) : "Установка доступна на второй вкладке";
                 }
 
+                if (c == Component.Zapret && componentState.ContainsKey(c))
+                {
+                    var source = BackgroundCheck.Source();
+                    if (source != BackgroundCheck.Origin.Stopped)
+                    {
+                        componentState[c].Text = "Работает";
+                        componentDetail[c].Text = source == BackgroundCheck.Origin.Managed ? "Запущен через zapretgui · " + Components.Selected(c)
+                            : source == BackgroundCheck.Origin.External ? "Запущен вне zapretgui" : "Источник запуска неизвестен";
+                    }
+                }
                 if (choices.ContainsKey(c))
                 {
                     string preferred = null;
@@ -263,6 +274,7 @@ internal sealed partial class Shell
                 auto.IsChecked = session.AutoStart;
                 background.IsChecked = Disk.Option("StartInTray", true);
                 tray.IsChecked = Disk.Option("MinimizeToTray", true);
+                automatic.IsChecked = Disk.Option("AutoConfig", false);
                 checkZap.IsChecked = File.Exists(Maintenance.UpdateFlag);
             }
 
@@ -292,7 +304,7 @@ internal sealed partial class Shell
     private void UpdateActivity()
     {
         foreach (var pair in commands)
-            pair.Key.IsEnabled = !session.Busy && pair.Value();
+            pair.Key.IsEnabled = (!session.Busy || (session.AutoRunning && (pair.Key == automatic || manualTests.Contains(pair.Key)))) && pair.Value();
         var activity = Find<Border>("ActivityBar");
         bool error = !session.Busy && session.LastError.Length > 0;
         activity.Visibility = session.Busy || error ? Visibility.Visible : Visibility.Collapsed;

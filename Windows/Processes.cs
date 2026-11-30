@@ -231,12 +231,28 @@ internal static class ZapService
         Sc((Image == null ? "create zapret start= auto" : "config zapret") + " binPath= " + Quote(image));
     }
 
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool QueryServiceStatusEx(IntPtr service, int level, [Out] int[] status, int size, out int needed);
+
+    internal static int ProcessId()
+    {
+        using (var service = new ServiceController("zapret"))
+        {
+            var status = new int[9];
+            int needed;
+            if (!QueryServiceStatusEx(service.ServiceHandle.DangerousGetHandle(), 0, status, 36, out needed))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            return status[7];
+        }
+    }
+
     internal static void Start()
     {
         using (var s = new ServiceController("zapret"))
         {
             s.Start();
             s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(12));
+            using (var worker = Process.GetProcessById(ProcessId())) BackgroundCheck.Remember(worker);
         }
     }
 

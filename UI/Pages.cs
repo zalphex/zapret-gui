@@ -145,8 +145,8 @@ internal sealed partial class Shell
             Click(row, "Папка", () => OpenFolder(c == Component.TG ? Paths.TgData : Paths.Zap), false, installed);
             Job(row, "Скачать", () => Downloads.Install(c, session.Log));
             var tests = Actions(card);
-            Button(tests, "Проверить конфиги", () => session.Test(c, false), false, installed);
-            Button(tests, "Автовыбор и запуск", () => session.Test(c, true), false, installed);
+            manualTests.Add(Button(tests, "Проверить конфиги", () => session.Test(c, false), false, installed));
+            manualTests.Add(Button(tests, "Автовыбор и запуск", () => session.Test(c, true), false, installed));
             Job(tests, "Перезапустить", () =>
             {
                 Components.Stop(c);
@@ -442,6 +442,12 @@ internal sealed partial class Shell
             Disk.OptionSet("MinimizeToTray", value);
             return Task.FromResult(0);
         });
+        automatic = Toggle(card, "Автопроверка конфига каждые 15 минут", value =>
+        {
+            Disk.OptionSet("AutoConfig", value);
+            if (!value && session.AutoRunning) session.Cancel();
+            return Task.FromResult(0);
+        });
         var update = Card(page, "Обновления");
         Row(update, Label("zapretgui " + Paths.Version + " · Windows x64", 15, true));
         var updateNote = Label("", 13, false, true);
@@ -451,7 +457,7 @@ internal sealed partial class Shell
             UpdateFile file = null;
             session.LastError = "";
             updateNote.Text = "Проверка версии на GitHub…";
-            if (await session.Run("Поиск обновления приложения", t => file = Downloads.App()))
+            if (await session.Run("Поиск обновления приложения", t => file = Downloads.Available()))
             {
                 if (file == null)
                 {
@@ -460,6 +466,16 @@ internal sealed partial class Shell
                 }
                 else
                 {
+                    if (!Confirm("Перейти с " + Paths.Version + " на " + file.Version + "?\n\n" + file.Notes))
+                    {
+                        updateNote.Text = "Доступна версия " + file.Version;
+                        return;
+                    }
+                    if (!await session.Run("Скачивание обновления", t => Downloads.DownloadUpdate(file)))
+                    {
+                        updateNote.Text = session.LastError;
+                        return;
+                    }
                     updateNote.Text = "Установка версии " + file.Version + "…";
                     host.FinishUpdate(file);
                 }
