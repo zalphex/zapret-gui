@@ -153,6 +153,16 @@ internal sealed partial class Shell
                 Components.Start(c, Components.Selected(c));
             }, false, installed);
             Job(tests, "Остановить", () => Components.Stop(c), false, installed);
+            Button(tests, "Удалить", async () =>
+            {
+                string name = Components.Title(c);
+                if (Confirm("Удалить " + name + " вместе с его файлами и настройками?"))
+                {
+                    await session.RunSimple("Удаление " + name, () => Components.Uninstall(c));
+                    session.Winners.Remove(c);
+                    Refresh();
+                }
+            }, false, installed);
             if (c == Component.TG)
                 Click(tests, "Подключить Telegram", () => TrayHost.Launch(ProxySettings.Link()), false, () => File.Exists(Paths.Config));
         }
@@ -428,10 +438,18 @@ internal sealed partial class Shell
             await session.RunSimple("Автозапуск", () =>
             {
                 NativeSetup.SetAutoStart(value);
+                ZapService.UseTaskStartup();
                 session.AutoStart = NativeSetup.AutoStartEnabled();
             });
             Refresh();
         });
+        foreach (var component in Components.All)
+        {
+            Component c = component;
+            componentStartup[c] = Toggle(card, "Запускать " + Components.Title(c) + " при входе", value =>
+                session.RunSimple("Автозапуск " + Components.Title(c), () => Components.SetStartsAtLogon(c, value)),
+                () => session.AutoStart == true);
+        }
         background = Toggle(card, "Запускать в фоне при входе", value =>
         {
             Disk.OptionSet("StartInTray", value);

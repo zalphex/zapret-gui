@@ -62,6 +62,13 @@ internal static class Processes
         return Visit(path, false, null);
     }
 
+    internal static bool OtherZap()
+    {
+        string active = Paths.ZapExe;
+        string inactive = Same(active, Paths.Zap2Exe) ? Paths.LegacyZapExe : Paths.Zap2Exe;
+        return Other(active) || Running(inactive) || Other(inactive);
+    }
+
     internal static bool Other(string path)
     {
         return Visit(path, true, null);
@@ -142,7 +149,8 @@ internal static class ZapService
 
     internal static bool Ours(string image)
     {
-        return image != null && image.StartsWith("\"" + Paths.ZapExe + "\" ", StringComparison.OrdinalIgnoreCase);
+        return image != null && (image.StartsWith(Quote(Paths.LegacyZapExe) + " ", StringComparison.OrdinalIgnoreCase) ||
+            image.StartsWith(Quote(Paths.Zap2Exe) + " ", StringComparison.OrdinalIgnoreCase));
     }
 
     internal static void Guard()
@@ -225,10 +233,19 @@ internal static class ZapService
         }
     }
 
+    internal static void UseTaskStartup()
+    {
+        if (!Ours(Image))
+            return;
+        const string key = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\zapret";
+        if (Equals(Registry.GetValue(key, "Start", null), 2))
+            Sc("config zapret start= demand");
+    }
+
     internal static void SetImage(string image)
     {
         Guard();
-        Sc((Image == null ? "create zapret start= auto" : "config zapret") + " binPath= " + Quote(image));
+        Sc((Image == null ? "create zapret start= demand" : "config zapret") + " binPath= " + Quote(image));
     }
 
     [DllImport("advapi32.dll", SetLastError = true)]

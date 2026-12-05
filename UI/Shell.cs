@@ -50,6 +50,7 @@ internal sealed partial class Shell
     private TextBox editor, tcp, udp;
     private TextBlock listHint, fileState, serviceState, proxyDetail;
     private readonly System.Collections.Generic.List<Control> manualTests = new System.Collections.Generic.List<Control>();
+    private readonly Dictionary<Component, CheckBox> componentStartup = new Dictionary<Component, CheckBox>();
     private CheckBox auto, background, tray, checkZap, automatic;
     private bool filtersDirty;
     private bool listDirty;
@@ -272,6 +273,8 @@ internal sealed partial class Shell
             if (auto != null)
             {
                 auto.IsChecked = session.AutoStart;
+                foreach (var setting in componentStartup)
+                    setting.Value.IsChecked = Components.StartsAtLogon(setting.Key);
                 background.IsChecked = Disk.Option("StartInTray", true);
                 tray.IsChecked = Disk.Option("MinimizeToTray", true);
                 automatic.IsChecked = Disk.Option("AutoConfig", false);
