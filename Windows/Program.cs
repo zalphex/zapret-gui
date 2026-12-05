@@ -14,8 +14,8 @@ using W = System.Windows;
 [assembly: AssemblyTitle("zapretgui")]
 [assembly: AssemblyProduct("zapretgui")]
 [assembly: AssemblyCompany("zalphex")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.1.2.0")]
+[assembly: AssemblyFileVersion("2.1.2.0")]
 internal static class Program
 {
     internal const string MutexId = @"Local\FlowPanel.Flowseal.Manager", OpenId = @"Local\zapretgui.OpenStartupTray";
@@ -77,7 +77,7 @@ internal static class Program
                     ZapretTaskbarIdentity.SetProcess();
                     F.Application.EnableVisualStyles();
                     F.Application.SetCompatibleTextRenderingDefault(false);
-                    using (var context = new TrayHost(scheduled && Disk.Option("StartInTray", true)))
+                    using (var context = new TrayHost(scheduled))
                         F.Application.Run(context);
                 }
                 finally
@@ -111,7 +111,7 @@ internal sealed class TrayHost : F.ApplicationContext
     private readonly Session session;
     private Shell shell;
     private bool ending, openedDuringStartup, startupFinished;
-    internal TrayHost(bool hidden)
+    internal TrayHost(bool scheduled)
     {
         var handle = dispatcher.Handle;
         var context = new F.WindowsFormsSynchronizationContext();
@@ -210,11 +210,12 @@ internal sealed class TrayHost : F.ApplicationContext
                 ZapretProxyTray.HideManagedProxy(Paths.TgExe);
         };
         housekeeping.Start();
+        bool hidden = scheduled && Disk.Option("StartInTray", true);
         dispatcher.BeginInvoke((Action)(async delegate
         {
             if (!hidden)
                 OpenWindow();
-            await session.Start(!hidden);
+            await session.Start(!hidden, scheduled);
             startupFinished = true;
             if (hidden && openedDuringStartup && session.Latency.Count == 0 && !ending)
                 await session.Run("Проверка связи", t => session.MeasureAll());

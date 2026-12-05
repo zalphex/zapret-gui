@@ -162,16 +162,16 @@ internal sealed class Session
         }
     }
 
-    internal async Task Start(bool visible)
+    internal async Task Start(bool visible, bool scheduled)
     {
         await Run("Запуск компонентов", token =>
         {
             foreach (var c in Components.All)
             {
-                if (!Components.Installed(c) || Processes.Running(Paths.Binary(c)))
-                    continue;
                 try
                 {
+                    if ((scheduled && !Components.StartsAtLogon(c)) || !Components.Installed(c) || Processes.Running(Paths.Binary(c)))
+                        continue;
                     Components.Start(c, Components.Selected(c));
                     Log(Components.Title(c) + " запущен.");
                 }

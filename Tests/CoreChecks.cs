@@ -72,6 +72,19 @@ internal static class CoreChecks
             Assert(parsed.StartsWith("--wf-tcp=12") && parsed.Contains("--wf-udp=1200-1300") && !parsed.Contains("%"), "strategy and game variables");
             Reject(() => Strategies.Parse(bat + bat, Paths.Zap, g), "ambiguous strategy");
             Reject(() => Strategies.Parse(bat.Replace("%LISTS%", "%missing%"), Paths.Zap, g), "unsupported variable");
+            string bat2 = "start \"zapret\" /min \"%BIN%winws2.exe\" --wf-tcp-out=443 %YoutubeWSOptions% ^\r\n\r\n" +
+                "--lua-init=@\"%LUA%blobs.lua\" ^\r\n\r\n %YoutubeWSProfile% ^\r\n --name=Last";
+            var v2 = Strategies.Parse(bat2, Paths.Zap, g);
+            Assert(v2.Contains("blobs.lua") && v2.Contains("GooglevideoWS") && v2.EndsWith("--name=Last"), "Flowseal 2 strategy keeps profiles after blank lines");
+            var bin = Path.Combine(Paths.Zap, "bin");
+            Directory.CreateDirectory(bin);
+            Directory.CreateDirectory(Path.Combine(Paths.Zap, "lists"));
+            Disk.Write(Path.Combine(bin, "winws2.exe"), new byte[0]);
+            Disk.Write(Path.Combine(Paths.Zap, "service.bat"), new byte[0]);
+            File.WriteAllText(Path.Combine(Paths.Zap, "general.bat"), bat2);
+            Assert(Processes.Same(Downloads.ZapretRoot(Paths.Root), Paths.Zap) && Processes.Same(Paths.ZapExe, Paths.Zap2Exe), "Flowseal 2 archive and runtime binary");
+            Directory.Delete(Paths.Zap, true);
+
             if (args.Length > 0)
             {
                 var samples = Directory.GetFiles(args[0], "general*.bat");

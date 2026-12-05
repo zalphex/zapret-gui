@@ -143,7 +143,7 @@ internal static class Downloads
             foreach (var path in Directory.GetFiles(dir))
             {
                 string name = Path.GetFileName(path);
-                if (Regex.IsMatch(name, @"(?:-user(?:-[\w-]+)?\.txt$|^ipset-all\.txt(?:\.backup|\.before-update\..+\.bak)?$|^game_filter\.enabled$|^check_updates\.enabled$|^ACTIVE_(?:GAME|DISCORD)_UDP\.bin$)", RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(name, @"(?:-user(?:-[\w-]+)?\.txt$|^ipset-all\.txt(?:\.backup|\.before-update\..+\.bak)?$|^game_filter\.enabled$|^check_updates\.enabled$|^youtube_ws\.enabled$|^ACTIVE_(?:GAME|DISCORD)_UDP\.bin$)", RegexOptions.IgnoreCase))
                     File.Copy(path, Path.Combine(staged, sub, name), true);
             }
 
@@ -152,6 +152,12 @@ internal static class Downloads
         }
 
         var baseline = Disk.ReadJson(Path.Combine(live, StrategyIndex));
+        const string archiveFolder = "previous-strategies";
+        string previousStrategies = Path.Combine(live, archiveFolder);
+        if (Directory.Exists(previousStrategies))
+            Disk.CopyTree(previousStrategies, Path.Combine(staged, archiveFolder));
+
+        bool engineChanged = !Processes.Same(Path.GetFileName(Paths.ZapExecutable(live)), Path.GetFileName(Paths.ZapExecutable(staged)));
         foreach (var path in Directory.GetFiles(live, "*.bat"))
         {
             var to = Path.Combine(staged, Path.GetFileName(path));
@@ -159,9 +165,28 @@ internal static class Downloads
             if (name.StartsWith("service", StringComparison.OrdinalIgnoreCase))
                 continue;
             string oldDigest = Disk.Get(baseline, name);
-            if (!File.Exists(to) || !Processes.Same(Disk.Hash(path), oldDigest))
-                File.Copy(path, to, true);
+            if (File.Exists(to) && Processes.Same(Disk.Hash(path), oldDigest))
+                continue;
+            if (engineChanged)
+            {
+                if (Processes.Same(Disk.Hash(path), oldDigest))
+                    continue;
+                string backup = Path.Combine(staged, archiveFolder, Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(backup);
+                to = Path.Combine(backup, name);
+            }
+            File.Copy(path, to, true);
         }
+    }
+
+    internal static string ZapretRoot(string contents)
+    {
+        var roots = new[] { contents }.Concat(Directory.GetDirectories(contents)).Where(dir =>
+            File.Exists(Paths.ZapExecutable(dir)) && File.Exists(Path.Combine(dir, "service.bat")) &&
+            Directory.Exists(Path.Combine(dir, "lists")) && File.Exists(Path.Combine(dir, "general.bat"))).ToArray();
+        if (roots.Length != 1)
+            throw new InvalidDataException("В архиве нужна одна папка zapret с ядром, стратегиями и списками.");
+        return roots[0];
     }
 
     internal static void Install(Component c, Action<string> log)
@@ -177,7 +202,8 @@ internal static class Downloads
         string stage = Path.Combine(Paths.Root, "stage-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         string ready = Path.Combine(stage, "ready"), old = Path.Combine(stage, "previous"), file = Path.Combine(stage, a.Name);
-        bool resume = false, swapped = false, keep = false;
+        bool resume = false, swapped = false, keep = false, stopped = false;
+        string original = Components.Selected(c), selected = original, service = null;
         try
         {
             log("Загрузка " + Components.Title(c) + " " + a.Version);
@@ -188,16 +214,15 @@ internal static class Downloads
             {
                 string contents = Path.Combine(stage, "expanded");
                 Extract(file, contents);
-                var dirs = new[]
-                {
-                    contents
-                }.Concat(Directory.GetDirectories(contents)).Where(p => File.Exists(Path.Combine(p, "bin", "winws.exe")) && File.Exists(Path.Combine(p, "service.bat"))).ToArray();
-                if (dirs.Length != 1)
-                    throw new InvalidDataException("Не найдена папка zapret.");
-                Directory.Move(dirs[0], ready);
+                Directory.Move(ZapretRoot(contents), ready);
                 Disk.Json(Path.Combine(ready, StrategyIndex), StrategyHashes(ready));
                 if (Directory.Exists(live))
                     Preserve(live, ready);
+                if (!File.Exists(Path.Combine(ready, selected)))
+                    selected = "general.bat";
+                Strategies.Arguments(selected, ready);
+                ZapService.Guard();
+                service = ZapService.Image;
             }
             else
             {
@@ -205,9 +230,14 @@ internal static class Downloads
                 File.Move(file, Path.Combine(ready, a.Name));
             }
 
-            resume = Processes.Running(Paths.Binary(c));
+            resume = Processes.Running(Paths.Binary(c)) || (service != null && ZapService.Status("zapret") == "Running");
+            if (Components.Installed(c))
+                Components.Guard(c);
             if (resume)
+            {
                 Components.Stop(c);
+                stopped = true;
+            }
             if (c == Component.TG && Directory.Exists(Paths.TgData))
                 Disk.CopyTree(Paths.TgData, Path.Combine(ready, "TgWsProxy_data"));
             if (Directory.Exists(live))
@@ -219,8 +249,15 @@ internal static class Downloads
             else
                 AddressLists.Ensure();
             if (resume)
-                Components.Start(c, Components.Selected(c));
-            Disk.Remember(c + "Version", a.Version);
+                Components.Start(c, selected);
+            else if (service != null)
+                ZapService.SetImage(ZapService.Quote(Paths.ZapExe) + " " + Strategies.Arguments(selected));
+            string stateFile = Path.Combine(Paths.Root, "state.json");
+            var state = Disk.ReadJson(stateFile);
+            state[c + "Version"] = a.Version;
+            if (!Processes.Same(selected, original))
+                state[c.ToString()] = selected;
+            Disk.Json(stateFile, state);
             log(Components.Title(c) + " " + a.Version + " установлен.");
         }
         catch
@@ -236,8 +273,10 @@ internal static class Downloads
 
                 if (Directory.Exists(old))
                     Directory.Move(old, live);
-                if (resume && !Processes.Running(Paths.Binary(c)))
-                    Components.Start(c, Components.Selected(c));
+                if (swapped && service != null)
+                    ZapService.SetImage(service);
+                if (stopped && !Processes.Running(Paths.Binary(c)))
+                    Components.Start(c, original);
             }
             catch (Exception ex)
             {

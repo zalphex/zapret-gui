@@ -9,7 +9,7 @@ using Microsoft.Win32;
 
 internal static class Paths
 {
-    internal const string Version = "2.1.0";
+    internal const string Version = "2.1.2";
 #if ISOLATED_TESTS
     internal static readonly string Root = Path.Combine(Path.GetTempPath(), "zapretgui-tests-" + Guid.NewGuid().ToString("N"));
 #else
@@ -20,7 +20,15 @@ internal static class Paths
     internal static readonly string Bin = Path.Combine(Zap, "bin");
     internal static readonly string Lists = Path.Combine(Zap, "lists");
     internal static readonly string Utils = Path.Combine(Zap, "utils");
-    internal static readonly string ZapExe = Path.Combine(Bin, "winws.exe");
+    internal static readonly string LegacyZapExe = Path.Combine(Bin, "winws.exe");
+    internal static readonly string Zap2Exe = Path.Combine(Bin, "winws2.exe");
+    internal static string ZapExe { get { return ZapExecutable(Zap); } }
+
+    internal static string ZapExecutable(string root)
+    {
+        string zap2 = Path.Combine(root, "bin", "winws2.exe");
+        return File.Exists(zap2) ? zap2 : Path.Combine(root, "bin", "winws.exe");
+    }
     internal static readonly string Tg = Path.Combine(Root, "TG");
     internal static readonly string TgExe = Path.Combine(Tg, "TgWsProxy_windows.exe");
     internal static readonly string TgData = Path.Combine(Tg, "TgWsProxy_data");

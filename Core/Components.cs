@@ -107,6 +107,18 @@ internal static class Components
         return File.Exists(Paths.Binary(c));
     }
 
+    internal static bool StartsAtLogon(Component c)
+    {
+        return Disk.Option("StartAtLogon" + c, true);
+    }
+
+    internal static void SetStartsAtLogon(Component c, bool enabled)
+    {
+        if (c == Component.Zapret)
+            ZapService.UseTaskStartup();
+        Disk.OptionSet("StartAtLogon" + c, enabled);
+    }
+
     internal static string Selected(Component c)
     {
         return Disk.State(c.ToString(), c == Component.Zapret ? "general.bat" : "Standard");
@@ -118,7 +130,7 @@ internal static class Components
             throw new IOException("Сначала установи " + Title(c) + ".");
         if (c == Component.Zapret)
             ZapService.Guard();
-        if (Processes.Other(Paths.Binary(c)))
+        if (c == Component.Zapret ? Processes.OtherZap() : Processes.Other(Paths.Binary(c)))
             throw new IOException("Обнаружена отдельно запущенная копия " + Title(c) + ".");
     }
 
@@ -128,6 +140,43 @@ internal static class Components
         if (c == Component.Zapret)
             ZapService.Stop();
         Processes.Stop(Paths.Binary(c));
+    }
+
+    internal static void Uninstall(Component c)
+    {
+        Stop(c);
+        string directory = c == Component.Zapret ? Paths.Zap : Paths.Tg;
+        string removed = Path.Combine(Paths.Root, "removed-" + c + "-" + Guid.NewGuid().ToString("N"));
+        Directory.Move(directory, removed);
+        try
+        {
+            if (c == Component.Zapret)
+                ZapService.Remove();
+        }
+        catch
+        {
+            Directory.Move(removed, directory);
+            throw;
+        }
+
+        try
+        {
+            Directory.Delete(removed, true);
+        }
+        catch (IOException ex)
+        {
+            throw new IOException("Компонент отключён. Остатки файлов находятся в " + removed, ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException("Компонент отключён. Остатки файлов находятся в " + removed, ex);
+        }
+
+        string path = Path.Combine(Paths.Root, "state.json");
+        var state = Disk.ReadJson(path);
+        state.Remove(c.ToString());
+        state.Remove(c + "Version");
+        Disk.Json(path, state);
     }
 
     internal static void Start(Component c, string config)

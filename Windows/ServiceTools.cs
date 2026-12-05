@@ -29,7 +29,7 @@ internal static class ServiceTools
     {
         if (!Known.Contains(name) || !Conflicts().Contains(name))
             throw new IOException("Выбери установленную службу.");
-        if (name.StartsWith("WinDivert") && (Processes.Running(Paths.ZapExe) || Processes.Other(Paths.ZapExe)))
+        if (name.StartsWith("WinDivert") && (Processes.Running(Paths.ZapExe) || Processes.OtherZap()))
             throw new IOException("Сначала останови winws перед удалением драйвера.");
         using (var s = new ServiceController(name))
         {

@@ -45,7 +45,7 @@ internal static class BackgroundCheck
 
     internal static Origin Source()
     {
-        var processes = Process.GetProcessesByName("winws");
+        var processes = Process.GetProcessesByName("winws").Concat(Process.GetProcessesByName("winws2")).ToArray();
         try
         {
             if (processes.Length == 0) return Origin.Stopped;

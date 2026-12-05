@@ -76,7 +76,7 @@ internal sealed class GamePorts
 
 internal static class Strategies
 {
-    private static readonly Regex Start = new Regex(@"^\s*@?start\s+(?:""[^""]*""\s+)?(?:/(?:min|max|b)\s+)*(?:""(?:%BIN%|%~dp0bin\\)winws\.exe""|(?:%BIN%)?winws\.exe)\s+(?<options>--.*)$", RegexOptions.IgnoreCase);
+    private static readonly Regex Start = new Regex(@"^\s*@?start\s+(?:""[^""]*""\s+)?(?:/(?:min|max|b)\s+)*(?:""(?:%BIN%|%~dp0bin\\)(?<engine>winws2?\.exe)""|(?:%BIN%)?(?<engine>winws2?\.exe))\s+(?<options>--.*)$", RegexOptions.IgnoreCase);
     internal static string[] Names()
     {
         if (!Directory.Exists(Paths.Zap))
@@ -88,15 +88,29 @@ internal static class Strategies
     {
         if (!Names().Contains(name, StringComparer.OrdinalIgnoreCase))
             throw new IOException("Стратегия отсутствует: " + name);
-        return Parse(File.ReadAllText(Path.Combine(Paths.Zap, name)), Paths.Zap, GamePorts.Load());
+        return Arguments(name, Paths.Zap);
+    }
+
+    internal static string Arguments(string name, string directory)
+    {
+        var script = File.ReadAllText(Path.Combine(directory, name));
+        var command = Commands(script);
+        if (command.Length == 1 && !Processes.Same(command[0].Groups["engine"].Value, Path.GetFileName(Paths.ZapExecutable(directory))))
+            throw new InvalidDataException("Конфиг предназначен для другого ядра zapret: " + name);
+        return Parse(script, directory, GamePorts.Load());
+    }
+
+    private static Match[] Commands(string script)
+    {
+        string joined = Regex.Replace(script, @"\^[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*", " ");
+        return joined.Replace("\r", "").Split('\n').Select(line => Start.Match(line)).Where(m => m.Success).ToArray();
     }
 
     internal static string Parse(string script, string directory, GamePorts ports)
     {
-        string joined = Regex.Replace(script, @"\^[ \t]*\r?\n[ \t]*", " ");
-        var commands = joined.Replace("\r", "").Split('\n').Select(line => Start.Match(line)).Where(m => m.Success).ToArray();
+        var commands = Commands(script);
         if (commands.Length != 1)
-            throw new InvalidDataException("Нужна одна команда запуска winws.exe в формате стратегии Flowseal.");
+            throw new InvalidDataException("Нужна одна команда запуска winws.exe или winws2.exe в формате Flowseal.");
         var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             {
@@ -120,6 +134,12 @@ internal static class Strategies
                 ports.Mode == "udp" ? ports.ActiveUdp : ports.ActiveTcp
             }
         };
+        vars["LUA"] = Path.Combine(directory, "lua") + Path.DirectorySeparatorChar;
+        vars["YoutubeWSOptions"] = "";
+        vars["YoutubeWSProfile"] = "";
+        if (commands[0].Groups["engine"].Value.Equals("winws2.exe", StringComparison.OrdinalIgnoreCase))
+            AddYoutubeOptions(directory, vars);
+
         // cmd consumes a caret before an unquoted literal (for example ^!).
         string template = commands[0].Groups["options"].Value;
         var decoded = new System.Text.StringBuilder();
@@ -146,5 +166,34 @@ internal static class Strategies
         if (args.Length > 30000)
             throw new InvalidDataException("Слишком длинная команда стратегии.");
         return args.Trim();
+    }
+    private static void AddYoutubeOptions(string directory, Dictionary<string, string> vars)
+    {
+        string file = Path.Combine(directory, "utils", "youtube_ws.enabled");
+        string mode = File.Exists(file) ? File.ReadLines(file).FirstOrDefault(line => line.StartsWith("mode=", StringComparison.OrdinalIgnoreCase)) : "mode=ws-disorder";
+        string action;
+        string extra = "";
+        switch ((mode ?? "").Trim().ToLowerInvariant())
+        {
+            case "mode=ws-fake":
+                action = "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero";
+                extra = " --blob=gz:0x00000000";
+                break;
+            case "mode=ws-disorder":
+                action = "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero";
+                break;
+            case "mode=ws-disorder2":
+                action = "--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero";
+                break;
+            default:
+                return;
+        }
+
+        string lua = vars["LUA"];
+        vars["YoutubeWSOptions"] = "--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@" +
+            ZapService.Quote(lua + "wssize-compensate.lua") + " --lua-init=@" + ZapService.Quote(lua + "wssize-retry.lua") + extra;
+        vars["YoutubeWSProfile"] = "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all " +
+            "--in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x " +
+            "--lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello " + action + " --new";
     }
 }
