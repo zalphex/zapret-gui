@@ -1,0 +1,10 @@
+{
+  "identifier": "main-window",
+  "description": "Локальное окно панели",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}
