@@ -1,0 +1,21 @@
+{
+  "productName": "zapretGUI",
+  "version": "3.0.0",
+  "identifier": "ru.zalphex.zapretgui3",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/app.ico"
+    ]
+  }
+}

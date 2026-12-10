@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>zapretGUI 3</title>
+  <link rel="icon" href="app.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="views.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><img src="app.ico" alt=""><b>zapret<span>GUI</span></b></div>
+    <div class="window-buttons">
+      <button data-chrome="minimize" aria-label="Свернуть" title="Свернуть">&#xE921;</button>
+      <button data-chrome="maximize" aria-label="Развернуть или восстановить" title="Развернуть или восстановить">&#xE922;</button>
+      <button data-chrome="close" aria-label="Закрыть окно" title="Закрыть окно">&#xE8BB;</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav aria-label="Разделы панели">
+        <button data-page="status" class="selected"><i class="icon">&#xE9D9;</i><span>Статус</span></button>
+        <button data-page="components"><i class="icon">&#xE896;</i><span>Установка и тесты</span></button>
+        <button data-page="filters"><i class="icon">&#xE9E9;</i><span>Настройка обхода</span></button>
+        <button data-page="settings"><i class="icon">&#xE713;</i><span>Настройки</span></button>
+      </nav>
+      <div class="side-foot"><div class="app-symbol">z</div><div><strong>zapretGUI</strong><small>3.0.0 · Windows x64</small></div></div>
+    </aside>
+    <main>
+      <div class="page-head"><h1 id="page-title">Статус</h1><div id="head-action"></div></div>
+      <div id="progress" role="status" hidden><span class="spinner"></span><span id="job-name"></span><button id="cancel" hidden>Отменить</button></div>
+      <div id="view" aria-busy="true"><div class="skeleton"></div></div>
+    </main>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="modal"><form method="dialog"><div id="modal-body"></div><div id="modal-actions"></div></form></dialog>
+</body></html>
