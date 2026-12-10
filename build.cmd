@@ -6,8 +6,8 @@ msbuild Tests\CoreChecks.csproj /nologo /t:Rebuild /p:Configuration=Release /p:P
 Tests\bin\CoreChecks.exe || exit /b 1
 where makensis >nul 2>nul
 if errorlevel 1 (
-  "%ProgramFiles(x86)%\NSIS\makensis.exe" Setup\Installer.nsi
+  "%ProgramFiles(x86)%\NSIS\makensis.exe" /INPUTCHARSET UTF8 Setup\Installer.nsi
 ) else (
-  makensis Setup\Installer.nsi
+  makensis /INPUTCHARSET UTF8 Setup\Installer.nsi
 )
 exit /b %errorlevel%
