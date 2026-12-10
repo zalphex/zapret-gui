@@ -13,7 +13,7 @@ internal sealed class Reading
     {
         get
         {
-            return Best < 0 ? "Нет ответа" : Best + " мс";
+            return Best < 0 ? "Проверка без ответа" : Best + " мс";
         }
     }
 }
@@ -56,7 +56,7 @@ internal static class Checks
 
     internal static Reading Measure(int i)
     {
-        var web = Task.Run(() => FlowProbe.Request(Urls[i]));
+        var web = Task.Run(() => FlowProbe.Request(Urls[i], 10000));
         var icmp = Task.Run(() => FlowProbe.Icmp(Hosts[i]));
         bool proxy = i == 2 && Processes.Running(Paths.TgExe);
         int mt = -1;
@@ -71,7 +71,7 @@ internal static class Checks
         string full = "HTTPS " + new Uri(Urls[i]).Host + " · " + result.Describe();
         if (i == 2 && !result.Success)
         {
-            result = FlowProbe.Request("https://telegram.org/");
+            result = FlowProbe.Request("https://telegram.org/", 10000);
             full += "\nHTTPS telegram.org · " + result.Describe();
         }
 

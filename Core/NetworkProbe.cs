@@ -47,15 +47,15 @@ public static class FlowProbe
         }
     }
 
-    internal static HttpResult Request(string url)
+    internal static HttpResult Request(string url, int timeoutMs = 3500)
     {
         var timer = Stopwatch.StartNew();
         var request = (HttpWebRequest)WebRequest.Create(url);
         request.Proxy = null;
         request.KeepAlive = false;
         request.AllowAutoRedirect = false;
-        request.Timeout = 3500;
-        request.ReadWriteTimeout = 3500;
+        request.Timeout = timeoutMs;
+        request.ReadWriteTimeout = timeoutMs;
         request.UserAgent = "zapretgui/" + Paths.Version;
         try
         {
