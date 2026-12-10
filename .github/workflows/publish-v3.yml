@@ -1,0 +1,21 @@
+name: Publish zapretGUI 3.0.0
+on:
+  push:
+    branches: [publish/v3.0.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish the tested Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: zalphex/zapret-gui
+        run: |
+          set -euo pipefail
+          commit=164863b2500c0c2120873733fdedec7791e4155f
+          file=zapretgui-3.0.0-setup-x64.exe
+          curl --fail --silent --show-error --location --retry 3 "https://raw.githubusercontent.com/zalphex/zapret-gui/$commit/release/zapretgui_Setup_x64.exe" -o "$file"
+          echo "503b0267d2fcf52f62ce1982ab3e0abef789bc20e7011c56ae38bb423593f33c  $file" | sha256sum --check
+          gh release create v3.0.0 "$file" --target "$commit" --title "zapretGUI 3.0.0" --latest --notes "Новая панель на Rust и Tauri для Windows x64. Пользователи 2.1.3 могут обновиться из настроек приложения. Мастер перенесёт компоненты, списки, профили, порт и ключ Telegram в выбранную папку. Автозапуск работает через Планировщик Windows."
