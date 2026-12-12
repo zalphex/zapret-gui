@@ -167,11 +167,11 @@ impl Engine {
         Ok(())
     }
     pub fn settings_change(&self, f: impl FnOnce(&mut Settings)) -> Result<()> {
-        let mut s = lock(&self.settings);
-        let mut next = s.clone();
+        // The operation gate serializes writers. Readers needn't wait for disk I/O.
+        let mut next = lock(&self.settings).clone();
         f(&mut next);
         storage::json(&self.l.settings(), &next)?;
-        *s = next;
+        *lock(&self.settings) = next;
         Ok(())
     }
     pub fn selection(&self, c: Component) -> String {

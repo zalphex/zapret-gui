@@ -38,6 +38,7 @@
     const ticket=++refresh.serial;refreshing=true;
     try{
       const data=await invoke("snapshot");if(ticket!==refresh.serial)return;
+      if(!s)$("#app-version").textContent=data.version+" · Windows x64";
       for(const c of data.components){if(ui.picks[c.id]&&!c.options.includes(ui.picks[c.id]))delete ui.picks[c.id];}
       const shape=JSON.stringify([data.components,data.settings,data.updates,data.admin]);
       const status=JSON.stringify([data.readings,data.probing,data.journal.slice(-4),data.active,shape]);
@@ -142,7 +143,7 @@
       }
       case "panelUpdate":{
         const info=await work("Проверка версии панели",()=>action("panel_update"));
-        if(!info){toast("Для версии 3.0.0 обновлений нет");return;}
+        if(!info){toast("Для версии "+s.version+" обновлений нет");return;}
         if(await confirm("Доступна версия "+info.version,info.changes,"Установить"))await work("Загрузка установщика",()=>action("install_panel",{version:info.version}));
         return;
       }
@@ -153,7 +154,6 @@
   function safely(fn){return Promise.resolve().then(fn).catch(e=>toast(errorText(e)));}
   document.addEventListener("click",event=>{
     const b=event.target.closest("button");if(!b||b.disabled)return;
-    if(b.dataset.chrome)return safely(()=>invoke("chrome",{button:b.dataset.chrome}));
     if(b.id==="cancel")return safely(()=>invoke("cancel"));
     if(!s)return;
     if(b.dataset.page)return safely(()=>go(b.dataset.page));

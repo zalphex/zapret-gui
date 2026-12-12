@@ -27,7 +27,7 @@ pub const TRIAL_TIMEOUT: Duration = Duration::from_millis(3500);
 pub fn client() -> Result<Client> {
     Ok(Client::builder()
         .no_proxy()
-        .user_agent("zapretGUI/3.0.0")
+        .user_agent(concat!("zapretGUI/", env!("CARGO_PKG_VERSION")))
         .redirect(reqwest::redirect::Policy::none())
         .build()?)
 }

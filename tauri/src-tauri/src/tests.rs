@@ -3,6 +3,7 @@ use crate::storage::Component::*;
 use std::io::Write;
 use std::path::PathBuf;
 mod proxy_tray_shell;
+mod window;
 #[test]
 fn legacy_transfer_is_atomic_repeatable_and_keeps_user_data() {
     let f = Fixture::new();
