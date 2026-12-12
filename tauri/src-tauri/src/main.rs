@@ -17,7 +17,10 @@ mod updates;
 
 use anyhow::Result;
 use engine::{lock, Engine};
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::time::Duration;
 use std::{fs, thread};
 use storage::{Component, Layout};
@@ -53,22 +56,58 @@ async fn measure(app: AppHandle) -> Result<Vec<probe::Reading>, String> {
 fn cancel(app: AppHandle) {
     api::state(&app).cancel.store(true, Ordering::Release);
 }
-#[tauri::command]
-fn chrome(app: AppHandle, button: String) -> Result<(), String> {
-    let w = app.get_webview_window("main").ok_or("Окно закрыто")?;
-    match button.as_str() {
-        "minimize" => w.minimize(),
-        "maximize" => {
-            if w.is_maximized().unwrap_or(false) {
-                w.unmaximize()
-            } else {
-                w.maximize()
+fn main_window(
+    app: &tauri::App,
+    layout: &Layout,
+    hidden: bool,
+    login: bool,
+) -> tauri::Result<tauri::WebviewWindow> {
+    // Let Windows handle dragging and caption buttons even when WebView2 is busy.
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title(host::TITLE)
+        .inner_size(1150., 746.)
+        .min_inner_size(720., 496.)
+        .center()
+        .decorations(true)
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::window::Color(0, 0, 0, 255))
+        .visible(!hidden)
+        .focused(!login)
+        .data_directory(layout.webview())
+        .disable_drag_drop_handler()
+        .on_navigation(|url| {
+            matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost")
+                || url.scheme() == "tauri" && url.host_str() == Some("localhost")
+        })
+        .build()?;
+    let handle = app.handle().clone();
+    let pending = Arc::new(AtomicBool::new(false));
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            if pending.swap(true, Ordering::AcqRel) {
+                return;
             }
+            // Return to the message loop before hiding the window or stopping workers.
+            let app = handle.clone();
+            let pending = pending.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let engine = api::state(&app);
+                let to_tray = lock(&engine.settings).tray;
+                let result = if to_tray {
+                    app.get_webview_window("main")
+                        .map_or(Ok(()), |w| w.hide().map_err(anyhow::Error::from))
+                } else {
+                    api::run(&engine, &app, api::Action::Quit).map(|_| ())
+                };
+                pending.store(false, Ordering::Release);
+                if let Err(err) = result {
+                    let _ = app.emit("notice", format!("{err:#}"));
+                }
+            });
         }
-        "close" => w.close(),
-        _ => return Err("Нет такой кнопки".into()),
-    }
-    .map_err(|e| e.to_string())
+    });
+    Ok(window)
 }
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -93,7 +132,7 @@ fn tray(app: &mut tauri::App) -> tauri::Result<()> {
         .build()?;
     TrayIconBuilder::with_id("control")
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("zapretGUI 3.0.0")
+        .tooltip(concat!("zapretGUI ", env!("CARGO_PKG_VERSION")))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -236,9 +275,7 @@ fn run() -> Result<()> {
     };
     tauri::Builder::default()
         .manage(e.clone())
-        .invoke_handler(tauri::generate_handler![
-            snapshot, execute, measure, cancel, chrome
-        ])
+        .invoke_handler(tauri::generate_handler![snapshot, execute, measure, cancel])
         .setup(move |app| {
             let handle = app.handle().clone();
             let startup = e.clone();
@@ -250,42 +287,7 @@ fn run() -> Result<()> {
                 });
                 let _ = startup_handle.emit("refresh", ());
             });
-            let window =
-                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title(host::TITLE)
-                    .inner_size(1150., 790.)
-                    .min_inner_size(720., 540.)
-                    .center()
-                    .decorations(false)
-                    .theme(Some(tauri::Theme::Dark))
-                    .background_color(tauri::window::Color(0, 0, 0, 255))
-                    .visible(!hidden)
-                    .focused(!login)
-                    .data_directory(e.l.webview())
-                    .disable_drag_drop_handler()
-                    .on_navigation(|url| {
-                        matches!(url.scheme(), "http" | "https")
-                            && url.host_str() == Some("tauri.localhost")
-                            || url.scheme() == "tauri" && url.host_str() == Some("localhost")
-                    })
-                    .build()?;
-            let app_handle = app.handle().clone();
-            window.on_window_event(move |event| {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    let engine = api::state(&app_handle);
-                    if lock(&engine.settings).tray {
-                        api.prevent_close();
-                        if let Some(w) = app_handle.get_webview_window("main") {
-                            let _ = w.hide();
-                        }
-                    } else if let Err(e) = engine.quit() {
-                        api.prevent_close();
-                        let _ = app_handle.emit("notice", e.to_string());
-                    } else {
-                        app_handle.exit(0);
-                    }
-                }
-            });
+            main_window(app, &e.l, hidden, login)?;
             tray(app)?;
             e.report("info", "Панель запущена");
             if from_v2 {

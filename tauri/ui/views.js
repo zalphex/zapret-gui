@@ -93,7 +93,7 @@
       ${toggle("autocheck","Автопроверка конфигурации",t.autocheck,"Раз в 15 минут для zapret, запущенного этой панелью.")}</section>
       <section class="panel"><div class="panel-head"><h2>Telegram</h2><span class="pill ${running(tg)?"good":""}">${esc(state(tg))}</span></div><div class="actions">
       ${button("copyLink","Скопировать ссылку",{symbol:"copy",disabled:!tg.installed})}${button("proxy","Порт и ключ",{disabled:!tg.installed})}</div></section>
-      <section class="panel"><div class="panel-head"><h2>Приложение</h2><span class="pill">3.0.0 · x64</span></div><div class="actions">
+      <section class="panel"><div class="panel-head"><h2>Приложение</h2><span class="pill">${esc(s.version)} · x64</span></div><div class="actions">
       ${button("panelUpdate","Проверить обновление")}${s.admin?"":button("elevate","Запустить с правами администратора",{symbol:"shield"})}${button("quit","Полный выход",{ghost:true})}</div></section>`;
   }
   window.V={esc,icon,button,titles,logs,views:{status,components,filters,settings}};

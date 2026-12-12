@@ -14,14 +14,8 @@ button {transition:background .16s ease, transform .16s ease, border-color .16s}
 button:hover:enabled {background:#262a32;border-color:#494e5b}
 button:active:enabled {transform:translateY(1px)}
 [hidden] {display:none!important}
-.icon,.window-buttons button {font-family:"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif;font-weight:400;font-style:normal;line-height:1}
-.icon {font-size:17px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.titlebar {height:44px;display:flex;align-items:center;justify-content:space-between;padding-left:23px;border-bottom:1px solid #17181a;user-select:none;background:#050506}
-.brand {display:flex;align-items:center;gap:8px;line-height:1;font-size:16px;letter-spacing:-.7px}.brand img {width:23px;height:23px;object-fit:contain;pointer-events:none}
-.brand b,.brand b span{pointer-events:none}.brand span {color:#b4bdce;font-weight:500}
-.window-buttons {display:flex;align-self:stretch}.window-buttons button {border:none;background:none;border-radius:0;width:46px;font-size:11px;color:#c4c6ce}
-.window-buttons button:last-child:hover {background:#b12a43}
-.layout {display:grid;grid-template-columns:198px minmax(0,1fr);height:calc(100% - 44px)}
+.icon {font-family:"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif;font-weight:400;font-style:normal;line-height:1;font-size:17px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.layout {display:grid;grid-template-columns:198px minmax(0,1fr);height:100%}
 .sidebar {background:linear-gradient(170deg,#0d0e11 0,#060607 45%,#050506);padding:29px 12px 17px;display:flex;flex-direction:column;border-right:1px solid #1b1b20}
 .sidebar nav {display:grid;gap:6px}.sidebar nav button {display:flex;align-items:center;gap:11px;color:#a8acb7;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:14px;padding:12px 10px;font-weight:550;font-size:13.5px}
 .sidebar nav button.selected {background:linear-gradient(125deg,#2c303e,#1c1e26);box-shadow:inset 0 1px 0 #ffffff0f;color:#f4f5ff;border-color:#999fc12c}

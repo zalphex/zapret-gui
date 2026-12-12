@@ -11,14 +11,6 @@
   <script defer src="app.js"></script>
 </head>
 <body>
-  <header class="titlebar" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><img src="app.ico" alt=""><b>zapret<span>GUI</span></b></div>
-    <div class="window-buttons">
-      <button data-chrome="minimize" aria-label="Свернуть" title="Свернуть">&#xE921;</button>
-      <button data-chrome="maximize" aria-label="Развернуть или восстановить" title="Развернуть или восстановить">&#xE922;</button>
-      <button data-chrome="close" aria-label="Закрыть окно" title="Закрыть окно">&#xE8BB;</button>
-    </div>
-  </header>
   <div class="layout">
     <aside class="sidebar">
       <nav aria-label="Разделы панели">
@@ -27,7 +19,7 @@
         <button data-page="filters"><i class="icon">&#xE9E9;</i><span>Настройка обхода</span></button>
         <button data-page="settings"><i class="icon">&#xE713;</i><span>Настройки</span></button>
       </nav>
-      <div class="side-foot"><div class="app-symbol">z</div><div><strong>zapretGUI</strong><small>3.0.0 · Windows x64</small></div></div>
+      <div class="side-foot"><div class="app-symbol">z</div><div><strong>zapretGUI</strong><small id="app-version">Windows x64</small></div></div>
     </aside>
     <main>
       <div class="page-head"><h1 id="page-title">Статус</h1><div id="head-action"></div></div>

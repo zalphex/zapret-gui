@@ -2,19 +2,19 @@ Unicode true
 RequestExecutionLevel admin
 ManifestSupportedOS all
 Name "zapretGUI 3"
-!define VERSION "3.0.0"
+!define VERSION "3.0.1"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Zalphex.zapretGUI.Tauri3"
 !define MARK ".zapretGUI-3.install"
 !define MUTEX "Local\Zalphex.ZapretGUI.Tauri3"
 !ifndef BUILD_DIR
   !define BUILD_DIR "..\src-tauri\target\release"
 !endif
-OutFile "..\dist\zapretGUI-3.0.0-setup-x64.exe"
+OutFile "..\dist\zapretGUI-${VERSION}-setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\zapretGUI 3"
 InstallDirRegKey HKLM "${KEY}" "InstallLocation"
 SetCompressor /SOLID lzma
 ShowInstDetails nevershow
-VIProductVersion "3.0.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1049 "ProductName" "zapretgui"
 VIAddVersionKey /LANG=1049 "FileDescription" "Установщик zapretGUI 3 для Windows x64"
 VIAddVersionKey /LANG=1049 "ProductVersion" "${VERSION}"

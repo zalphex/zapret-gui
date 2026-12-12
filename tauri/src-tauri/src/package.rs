@@ -23,7 +23,7 @@ pub struct Asset {
 }
 pub fn client() -> Result<Client> {
     Ok(Client::builder()
-        .user_agent("zapretGUI/3.0.0")
+        .user_agent(concat!("zapretGUI/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(150))

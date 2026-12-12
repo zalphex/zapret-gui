@@ -15,6 +15,7 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'dist'))
     & $MakeNSIS '/V2' '/INPUTCHARSET' 'UTF8' "/DBUILD_DIR=$release" 'setup/Installer.nsi'
     if ($LASTEXITCODE) { throw 'Не удалось собрать установщик' }
-    Get-FileHash -LiteralPath 'dist/zapretGUI-3.0.0-setup-x64.exe'
+    $version = ($metadata.packages | Where-Object name -eq 'zapretgui').version
+    Get-FileHash -LiteralPath "dist/zapretGUI-$version-setup-x64.exe"
 } finally { Pop-Location }
 
