@@ -1,0 +1,29 @@
+name: Publish zapretGUI 3.0.1
+on:
+  push:
+    branches: [publish/v3.0.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the tested Windows installer and create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: zalphex/zapret-gui
+        run: |
+          set -euo pipefail
+          commit=a115ee7ed67fcd8645f586b460d639c242b59768
+          file=zapretgui-3.0.1-setup-x64.exe
+          curl --fail --silent --show-error --location --retry 3 "https://raw.githubusercontent.com/zalphex/zapret-gui/$commit/release/zapretgui_Setup_x64.exe" -o "$file"
+          echo "b29f88fc52d377e4e5c488599d03a04dc1f3aa6050ab3d8a66547970a8010c76  $file" | sha256sum --check
+          cat > notes.md <<'END_NOTES'
+          В zapretGUI 3.0.1 заголовком и кнопками окна управляет Windows. Теперь окно можно перемещать и скрывать в трей, даже если интерфейс занят или открыт диалог панели. Остановка компонентов при выходе выполняется в фоновом потоке.
+          
+          Если включено «Закрывать окно в трей», крестик скрывает панель, а компоненты продолжают работать. Для полного завершения выбери «Выход» в меню значка в трее.
+          
+          Обновиться с 3.0.0 можно через настройки панели. При ручной установке выйди из запущенной панели и выбери прежнюю папку. Настройки и компоненты сохранятся.
+          END_NOTES
+          gh release create v3.0.1 "$file" --target "$commit" --title "zapretGUI 3.0.1" --latest --notes-file notes.md
